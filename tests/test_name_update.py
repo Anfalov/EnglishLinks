@@ -152,7 +152,7 @@ class IncrementalUpdate(unittest.TestCase):
             primary = update.named('item', {1: 'New primary'})
             with patch.object(sys, 'argv', args), patch.object(update, 'wowhead', return_value=primary), \
                     patch.object(update, 'other_sources', return_value=[]), patch.object(update.catalogs, 'discover', return_value={}), \
-                    patch.object(update.catalogs, 'bulk', return_value=[]), \
+                    patch.object(update.catalogs, 'bulk', return_value=([], {})), \
                     patch.object(update.Fetcher, 'get', return_value=b'{"name":"Retained"}'):
                 update.main()
                 saved = path.read_bytes(), registry.read_bytes()
@@ -190,7 +190,7 @@ class IncrementalUpdate(unittest.TestCase):
                         view['_truncated'] = True
                     return ('<script type="application/json" id="data.page.listPage.listviews">' + json.dumps([view]) + '</script>').encode()
             outcomes = []
-            parsed = update.wowhead(Fake(), {'names': {}}, root, outcomes)
+            parsed = update.wowhead(Fake(), {'names': {}}, root, outcomes, [], {})
             self.assertEqual(parsed['names']['item'], {1: 'Item 1', 2: 'Item 2', 3: 'Item 3'})
             self.assertTrue(any(s['status'] == 'skipped' and s['reason'] == 'Unavailable' for s in outcomes))
 

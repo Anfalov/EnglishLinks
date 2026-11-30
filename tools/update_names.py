@@ -168,13 +168,17 @@ def combine_primary(parts):
     return result, sorted(conflicts)
 
 
-def fresh_url(url):
+def fresh_url(url, versions):
     parts = urllib.parse.urlsplit(url)
+    base = parts._replace(query='', fragment='').geturl()
+    if base.startswith(catalogs.DATA):
+        # Snapshot URLs identify the package, never the version for a live check.
+        return catalogs.package_url(base[len(catalogs.DATA):], versions)
     query = [(k, v) for k, v in urllib.parse.parse_qsl(parts.query) if k not in ('db', 'versionsSig')]
     return urllib.parse.urlunsplit(parts._replace(query=urllib.parse.urlencode(query, safe=':;,=')))
 
 
-def wowhead(fetcher, current, root, outcomes, bulk_parts=()):
+def wowhead(fetcher, current, root, outcomes, bulk_parts, versions):
     entries = json.loads((root / 'data/wowhead-sources/manifest.json').read_text())['files']
     # The live bulk loader resolves petspecies from Wowhead’s current version table.
     entries = [e for e in entries if e['parser'] != 'pets']
@@ -184,7 +188,7 @@ def wowhead(fetcher, current, root, outcomes, bulk_parts=()):
         entries = entries + [entry]
 
     def read(entry, depth=0):
-        url = fresh_url(entry['url'])
+        url = fresh_url(entry['url'], versions)
         try:
             raw = fetcher.get(url, 'wowhead-forever')
             try:
@@ -452,8 +456,8 @@ def main():
     fetcher, outcomes = Fetcher(args.output), []
     print('Checking Wowhead Forever...', flush=True)
     maps = catalogs.discover(fetcher, outcomes)
-    bulk_parts = catalogs.bulk(fetcher, outcomes)
-    primary = wowhead(fetcher, current, args.root, outcomes, bulk_parts)
+    bulk_parts, versions = catalogs.bulk(fetcher, outcomes)
+    primary = wowhead(fetcher, current, args.root, outcomes, bulk_parts, versions)
     print('Checking supplemental sources...', flush=True)
     additional = other_sources(fetcher, args.root, outcomes)
     primary, remaining = tooltip_scan(fetcher, current, primary, additional, outcomes, maps, pending, deadline,

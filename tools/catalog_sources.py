@@ -90,6 +90,28 @@ def achievements(text):
                           for m in re.finditer(r'_\[(\d+)\]=(?=\{)', text)), 'name')
 
 
+def global_catalog(fetcher, outcomes):
+    url = DATA + 'global'
+    try:
+        raw = fetcher.get(url, 'wowhead-bulk-global').decode()
+    except Exception as error:
+        outcomes.append(dict(source='wowhead-bulk-global', url=url, status='skipped', reason=str(error)))
+        return None, {}
+    try:
+        versions = table(raw, 'url.dataPageVersions')
+        if not isinstance(versions, dict):
+            raise ValueError('Invalid versions table')
+        return raw, versions
+    except ValueError as error:
+        outcomes.append(dict(source='wowhead-bulk-versions', url=url, status='partial', reason=str(error)))
+        return raw, {}
+
+
+def package_url(key, versions):
+    dv = versions.get(key)
+    return DATA + key + (f'?dv={dv}' if type(dv) is int and dv > 0 else '')
+
+
 def bulk(fetcher, outcomes):
     """Keep each validated table even if another download/table fails."""
     parts = []
@@ -114,25 +136,16 @@ def bulk(fetcher, outcomes):
         except Exception as error:
             outcomes.append(dict(source='wowhead-bulk-'+kind, url=url, status='skipped', reason=str(error)))
     url = DATA + 'global'
-    global_data = download('global', url)
-    versions = {}
+    global_data, versions = global_catalog(fetcher, outcomes)
     if global_data is not None:
         parse('profession', global_data, url, lambda s: indexed(table(s, 'wow.skill.names')))
         parse('currency', global_data, url, lambda s: indexed(table(s, 'wow.currency.namesAndIcons'), 'name'))
-        try:
-            versions = table(global_data, 'url.dataPageVersions')
-            if not isinstance(versions, dict):
-                raise ValueError('Invalid versions table')
-        except ValueError as error:
-            versions = {}
-            outcomes.append(dict(source='wowhead-bulk-versions', url=url, status='partial', reason=str(error)))
     for key, readers in [('gear-planner', [('item', gear_items), ('random_affixes', affixes)]),
                          ('achievements', [('achievement', achievements)]),
                          ('petspecies', [('companion', pet_species)])]:
-        dv = versions.get(key)
-        url = DATA + key + (f'?dv={dv}' if type(dv) is int and dv > 0 else '')
+        url = package_url(key, versions)
         raw = download(key, url)
         if raw is not None:
             for kind, reader in readers:
                 parse(kind, raw, url, reader)
-    return parts
+    return parts, versions

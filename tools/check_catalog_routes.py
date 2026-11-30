@@ -17,7 +17,8 @@ def check(fetcher, current):
     kinds = tuple(k for k in TYPES if k != 'quest')
     outcomes = []
     maps = discover(fetcher, outcomes, kinds)
-    names_by_kind = {k: rows for part in bulk(fetcher, outcomes) for k, rows in part['names'].items()}
+    parts, _ = bulk(fetcher, outcomes)
+    names_by_kind = {k: rows for part in parts for k, rows in part['names'].items()}
     if any(row['status'] != 'parsed' for row in outcomes):
         raise ValueError(f'Incomplete catalog diagnostics: {outcomes}')
     summary = {}

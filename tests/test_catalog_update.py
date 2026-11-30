@@ -28,11 +28,44 @@ class CatalogUpdate(unittest.TestCase):
                     return b'var g_battlepets = {}; g_battlepets[2671]={"species":39,"name":"Mechanical Squirrel"};'
                 raise AssertionError(url)
         rows = []
-        primary, conflicts = u.combine_primary(catalogs.bulk(Fake(), rows))
+        parts, _ = catalogs.bulk(Fake(), rows)
+        primary, conflicts = u.combine_primary(parts)
         self.assertEqual(conflicts, [])
         self.assertEqual(primary['names'], {'achievement': {9:'Victory'}, 'currency': {9:'Coin'},
                                             'profession': {171:'Alchemy'}, 'companion': {39:'Mechanical Squirrel'}})
         self.assertTrue(any('gear-planner' in r['source'] and r['status']=='skipped' for r in rows))
+
+    def test_live_package_requests_ignore_archived_versions_even_on_retry(self):
+        data = catalogs.DATA
+        for versions in ({'mount': 11, 'item-bonuses': 20, 'gear-planner': 77}, None,
+                         {'mount': False, 'item-bonuses': '19', 'gear-planner': 0}):
+            with self.subTest(versions=versions), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                for directory, entries in [
+                    ('wowhead-sources', [('mounts', 'mount', 10), ('bonuses', 'item-bonuses', 19)]),
+                    ('random-affix-sources', [('randomEnchant', 'gear-planner', 59)])
+                ]:
+                    path = root / 'data' / directory
+                    path.mkdir(parents=True)
+                    (path / 'manifest.json').write_text(json.dumps({'files': [
+                        dict(parser=parser, url=f'{data}{key}?dv={old}&db=1')
+                        for parser, key, old in entries]}))
+                calls, outcomes = [], []
+                class Fake:
+                    def get(self, url, source):
+                        calls.append(url)
+                        if url == data + 'global' and versions is not None:
+                            return ('WH.setPageData("url.dataPageVersions",' + json.dumps(versions) + ');').encode()
+                        raise OSError('unavailable')
+                fetcher = Fake()
+                parts, published = catalogs.bulk(fetcher, outcomes)
+                u.wowhead(fetcher, u.empty(), root, outcomes, parts, published)
+                self.assertEqual(calls.count(data + 'global'), 1)
+                for key, count in [('mount', 1), ('item-bonuses', 1), ('gear-planner', 2)]:
+                    dv = (versions or {}).get(key)
+                    expected = data + key + (f'?dv={dv}' if type(dv) is int and dv > 0 else '')
+                    self.assertEqual([url for url in calls if url.split('?')[0] == data + key],
+                                     [expected] * count)
 
     def test_shared_cutoff_and_restart_with_overlapping_ids(self):
         class Fake:

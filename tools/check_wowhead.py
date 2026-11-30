@@ -40,6 +40,7 @@ def main():
         print(json.dumps(report), flush=True)
         return 0 if passed else 1
     manifest = json.loads((root / 'data/wowhead-sources/manifest.json').read_text())['files']
+    outcomes, versions = [], {}
     if '--tooltips' in sys.argv:
         entries = [dict(parser='tooltip', kind=kind, id=identifier,
                         url=f'https://nether.wowhead.com/forever/tooltip/{kind}/{identifier}?locale=0')
@@ -49,9 +50,9 @@ def main():
         entries = [next(e for e in manifest if e.get('kind') == kind and e['parser'] == 'list')
                    for kind in ('quest', 'item')]
         entries.append(next(e for e in manifest if e['parser'] == 'mounts'))
-    outcomes = []
+        _, versions = update.catalogs.global_catalog(fetcher, outcomes)
     for entry in entries:
-        url = update.fresh_url(entry['url'])
+        url = update.fresh_url(entry['url'], versions)
         result = {'url': url}
         try:
             raw = fetcher.get(url, 'wowhead-forever')
