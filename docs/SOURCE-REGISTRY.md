@@ -44,8 +44,7 @@ Wowhead Forever — основной источник; остальные доп
 | Questie/QuestieDB | `src/corrections/Forever/generated/foreverBaseQuest.lua` |
 | Questie/QuestieDB | `src/corrections/Forever/generated/foreverBaseItem.lua` |
 | wheelbarrel00/EverythingQuests | `Data/QuestAvailable_Forever.lua` |
-| LechuckThePirate/Completao | `Data/Generated/ForeverNew.lua` |
-| ElliotWood/Forever | `assets/db_inputs/wowhead_forever_gearplanner.txt` |
+| LechuckThePirate/Completao | `Data/Forever/Generated/ForeverNew.lua` |
 | Wowhead Forever | `/forever/data/petspecies`, версия из `global` |
 
 Для GitHub сначала определить актуальный коммит, затем скачать по полному SHA:
@@ -95,5 +94,6 @@ Wowhead Forever — основной источник; остальные доп
 09:00 по Екатеринбургу. Локально — `python tools/update_names.py` для отчёта,
 с `--apply` для принятия изменений. Подробности: [AUTO-UPDATE.md](AUTO-UPDATE.md).
 
+Снимок ElliotWood/Forever сохранён для истории; актуальный gear-planner берётся напрямую у Wowhead.
 Снимок PetScout оставлен для истории. Обновлятор его не запрашивает.
 Wago и его CSV, QuestV2 и таблицы названий карт больше не используются.

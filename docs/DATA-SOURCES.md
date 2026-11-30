@@ -3,8 +3,8 @@
 Рабочая база — `EnglishLinks/NameData.lua`. В ней находятся английские названия,
 бонусные окончания и знаковые ID случайных свойств предметов.
 
-Основной источник — Wowhead Forever. QuestieDB, Everything Quests, Completao,
-ElliotWood/Forever и TheWoWDB дополняют отсутствующие ID.
+Основной источник — Wowhead Forever. QuestieDB, Everything Quests, Completao
+и TheWoWDB дополняют отсутствующие ID.
 
 Названия питомцев-спутников берутся из пакета Wowhead Forever `petspecies`.
 

@@ -395,8 +395,8 @@ def other_sources(fetcher, root, outcomes):
     priority = ['questiedb/foreverBaseQuest.lua', 'questiedb/foreverQuestDB.lua',
                 'EverythingQuests/QuestAvailable_Forever.lua', 'Completao/ForeverNew.lua']
     entries.sort(key=lambda entry: priority.index(entry['file']))
-    entries += [dict(repository='Questie/QuestieDB', path='src/corrections/Forever/generated/foreverBaseItem.lua', parser='items'),
-                dict(repository='ElliotWood/Forever', path='assets/db_inputs/wowhead_forever_gearplanner.txt', parser='gear')]
+    entries.append(dict(repository='Questie/QuestieDB', path='src/corrections/Forever/generated/foreverBaseItem.lua',
+                        parser='items'))
     heads = {}
     for e in entries:
         repo = e['repository']
@@ -415,10 +415,9 @@ def other_sources(fetcher, root, outcomes):
             text = raw.decode('utf-8')
             if entry.get('parser') == 'items':
                 return named('item', supplements.questie_items(text))
-            if entry.get('parser') == 'gear':
-                return named('item', supplements.gear_items(text))
             return named('quest', quests.extract(text, entry['file']))
-        attempt(repo, f'https://raw.githubusercontent.com/{repo}/{sha}/{e["path"]}', parse, version=sha)
+        path = e.get('update_path', e['path'])
+        attempt(repo, f'https://raw.githubusercontent.com/{repo}/{sha}/{path}', parse, version=sha)
 
     try:
         index = fetcher.get('https://thewowdb.com/wow-forever/currencies/', 'thewowdb').decode('utf-8')

@@ -67,11 +67,11 @@
       "categories": [
         "item"
       ],
-      "update": "Обновить assets/db_inputs/wowhead_forever_gearplanner.txt по закреплённому commit. Проверить namespace classicplus и versionNum=16001.",
-      "status": "used",
+      "update": "Архивный снимок; больше не запрашивается. Актуальный gear-planner загружается напрямую с Wowhead Forever.",
+      "status": "historical",
       "upstream": "Wowhead Forever",
       "upstream_url": "https://www.wowhead.com/forever/",
-      "priority_role": "fallback"
+      "priority_role": "historical"
     },
     {
       "id": "thewowdb",
