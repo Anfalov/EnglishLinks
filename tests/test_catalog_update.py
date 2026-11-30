@@ -3,10 +3,12 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from urllib.error import HTTPError
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 import catalog_sources as catalogs
+import source_health
 import update_names as u
 
 
@@ -61,3 +63,43 @@ class CatalogUpdate(unittest.TestCase):
             self.assertEqual(remaining,[])
             self.assertEqual(refreshed['names']['spell'][7],'Spell7')
             self.assertNotIn(('item',10),calls)
+
+    def test_listed_404_is_checked_again_and_a_returning_name_wins(self):
+        current = u.named('item', {7: 'Fallback'})
+        expected = {('item', 7)}
+        calls = []
+        class Fake:
+            def get(self, url, source):
+                calls.append(url)
+                if len(calls) == 1:
+                    raise HTTPError(url, 404, 'Not Found', {}, None)
+                return b'{"name":"Wowhead name"}'
+        rows = []
+        first, queue = u.tooltip_scan(Fake(), current, u.empty(), [], rows, {}, interval=0, expected_404=expected)
+        self.assertEqual(queue, [])
+        self.assertFalse(source_health.problems(rows))
+        self.assertEqual(rows[0]['status'], 'expected-404')
+        self.assertEqual([rows[-1][k] for k in ('requested','parsed','expected_404','failed')], [1,0,1,0])
+        self.assertEqual(u.name_data.merge(current, first, [])[0], current)
+        second, queue = u.tooltip_scan(Fake(), current, u.empty(), [], [], {}, queue, interval=0, expected_404=expected)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[0], calls[1])
+        self.assertEqual(u.name_data.merge(current, second, [])[0]['names']['item'][7], 'Wowhead name')
+
+    def test_list_does_not_hide_other_types_errors_or_unrequested_ids(self):
+        expected = {('item', 7)}
+        class Fake:
+            def get(self, url, source):
+                if '/spell/' in url:
+                    raise HTTPError(url, 404, 'Not Found', {}, None)
+                raise TimeoutError('timed out')
+        for deadline in (None, 0):
+            rows = []
+            _, queue = u.tooltip_scan(Fake(), u.empty(), u.empty(), [], rows, {'spell': [7]},
+                                      interval=0, expected_404=expected, deadline=deadline)
+            self.assertCountEqual(queue, [('item', 7), ('spell', 7)])
+            self.assertTrue(source_health.problems(rows))
+            scans = [r for r in rows if 'total' in r]
+            self.assertTrue(all(r['status'] == 'partial' and r['expected_404'] == 0 for r in scans))
+            field = 'failed' if deadline is None else 'not_requested'
+            self.assertEqual(sum(r[field] for r in scans), 2)

@@ -237,8 +237,21 @@ def named(kind, rows):
 TOOLTIP_WORKERS = 12
 
 
+def read_expected_404(path):
+    groups = json.loads(path.read_text())
+    if not isinstance(groups, dict) or groups.keys() - (set(catalogs.KINDS) - {'profession'}):
+        raise ValueError('Invalid tooltip type in expected 404 list')
+    pairs = set()
+    for kind, ids in groups.items():
+        if (not isinstance(ids, list) or any(type(i) is not int or not 0 < i <= 2147483647 for i in ids)
+                or len(set(ids)) != len(ids)):
+            raise ValueError(f'Invalid or duplicate {kind} ID in expected 404 list')
+        pairs.update((kind, i) for i in ids)
+    return pairs
+
+
 def tooltip_scan(fetcher, current, primary, additional, outcomes, maps, pending=(),
-                 deadline=None, interval=0.1, kinds=catalogs.KINDS):
+                 deadline=None, interval=0.1, kinds=catalogs.KINDS, expected_404=frozenset()):
     """One admission clock, deadline and typed resume queue across all catalogs."""
     known, candidates = set(), set()
     conflicts = {(kind, ident) for row in outcomes if row['status'] == 'conflicts-kept-current'
@@ -248,6 +261,7 @@ def tooltip_scan(fetcher, current, primary, additional, outcomes, maps, pending=
         known.update((kind, i) for i in existing)
         ids = set(existing) | set(maps.get(kind, ()))
         ids.update(i for k, i in pending if k == kind)
+        ids.update(i for k, i in expected_404 if k == kind)
         for _, extra in additional:
             ids.update(extra.get('names', {}).get(kind, {}))
         ids.difference_update(primary['names'].get(kind, {}))
@@ -276,10 +290,12 @@ def tooltip_scan(fetcher, current, primary, additional, outcomes, maps, pending=
         except Exception as error:
             if isinstance(error, (urllib.error.HTTPError, SourceBlockedError)) and error.code in (403, 429):
                 stop.set()
-            return None, dict(source=source, url=url, status='skipped', reason=str(error))
+            expected = key in expected_404 and isinstance(error, urllib.error.HTTPError) and error.code == 404
+            return None, dict(source=source, url=url, status='expected-404' if expected else 'skipped',
+                              reason=str(error))
 
     print(f'Checking {len(order)} IDs via Wowhead tooltips ({len(candidates-known)} missing names)...', flush=True)
-    names, failed, active = {}, set(), {}
+    names, failed, absent, active = {}, set(), set(), {}
     requested, next_start = 0, 0.0
     started = time.monotonic()
     with ThreadPoolExecutor(max_workers=TOOLTIP_WORKERS) as pool:
@@ -306,7 +322,10 @@ def tooltip_scan(fetcher, current, primary, additional, outcomes, maps, pending=
                 identifier = active.pop(future)
                 part, error = future.result()
                 if error:
-                    failed.add(identifier)
+                    if error['status'] == 'expected-404':
+                        absent.add(identifier)
+                    else:
+                        failed.add(identifier)
                     outcomes.append(error)
                 else:
                     names[identifier] = part
@@ -326,10 +345,11 @@ def tooltip_scan(fetcher, current, primary, additional, outcomes, maps, pending=
             continue
         tail = [i for k, i in remaining if k == kind]
         errors = sum(k == kind for k, _ in failed)
-        parsed = len(planned)-len(tail)
+        expected = sum(k == kind for k, _ in absent)
+        parsed = len(planned) - len(tail) - expected
         outcomes.append(dict(source=f'wowhead-forever-{kind}-tooltip',
                              status='partial' if tail else 'parsed', reason=reason if tail else '',
-                             total=len(planned), requested=parsed+errors, parsed=parsed,
+                             total=len(planned), requested=parsed+expected+errors, parsed=parsed, expected_404=expected,
                              missing_total=sum((kind, i) not in known for i in planned),
                              missing_unrequested=sum((kind, i) in unsent and (kind, i) not in known for i in tail),
                              failed=errors, not_requested=len(tail)-errors, pending_ids=tail,
@@ -503,6 +523,7 @@ def main():
     deadline_epoch = os.environ.get('SCAN_DEADLINE_EPOCH')
     deadline = time.monotonic() + (float(deadline_epoch) - time.time() if deadline_epoch else 45 * 60)
     pending = read_progress(args.scan_progress)
+    expected_404 = read_expected_404(args.root / 'data/wowhead-expected-404.json')
     if not re.fullmatch(r'[A-Za-z0-9_-]+', args.run_id):
         parser.error('Invalid run ID')
     path = args.root / 'EnglishLinks/NameData.lua'
@@ -515,7 +536,8 @@ def main():
     primary = wowhead(fetcher, current, args.root, outcomes, bulk_parts)
     print('Checking supplemental sources...', flush=True)
     additional = other_sources(fetcher, args.root, outcomes)
-    primary, remaining = tooltip_scan(fetcher, current, primary, additional, outcomes, maps, pending, deadline)
+    primary, remaining = tooltip_scan(fetcher, current, primary, additional, outcomes, maps, pending, deadline,
+                                      expected_404=expected_404)
     # Do not let a supplement settle a disagreement between fresh Wowhead responses.
     for row in outcomes:
         if row['status'] == 'conflicts-kept-current':

@@ -6,6 +6,8 @@ on:
       - '.github/workflows/check-quest-coverage.yml'
       - 'tools/update_names.py'
       - 'tools/catalog_sources.py'
+      - 'tools/source_health.py'
+      - 'data/wowhead-expected-404.json'
   workflow_dispatch:
 
 permissions:
@@ -59,8 +61,8 @@ jobs:
               raise SystemExit('Incomplete checkpoint')
           if any(r['missing_unrequested'] for r in scans):
               raise SystemExit('Did not reach every missing name; see report')
-          if any(r['requested'] and not r['parsed'] for r in scans):
-              raise SystemExit('No usable names for a requested tooltip type')
+          if any(r['requested'] and r['requested'] == r['failed'] for r in scans):
+              raise SystemExit('All requests for a tooltip type failed unexpectedly')
           if os.environ['FULL_SCAN'] == 'true' and pending:
               raise SystemExit('Full catalog check incomplete; see summary')
           PY

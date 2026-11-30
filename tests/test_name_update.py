@@ -146,6 +146,7 @@ class IncrementalUpdate(unittest.TestCase):
             registry = root / 'data/source-registry.json'
             registry.parent.mkdir()
             registry.write_text('{}')
+            (registry.parent / 'wowhead-expected-404.json').write_text('{}')
             args = ['update_names.py', '--root', str(root), '--output', str(root / 'output'),
                     '--apply', '--run-id', 'test']
             primary = update.named('item', {1: 'New primary'})

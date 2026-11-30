@@ -10,6 +10,8 @@ def problems(rows):
     counts = Counter()
     for row in rows:
         status = row['status']
+        if status == 'expected-404' and row['source'].endswith('-tooltip'):
+            continue
         if status == 'parsed':
             if row.get('freshness') != 'pinned-fallback':
                 continue
@@ -27,8 +29,8 @@ def main():
     counts = problems(data['sources'])
     scans = [r for r in data['sources'] if r['source'].endswith('-tooltip') and 'total' in r]
     def total(field):
-        return sum(r[field] for r in scans)
-    coverage = (f"Tooltips {total('parsed')}/{total('total')}; "
+        return sum(r.get(field, 0) for r in scans)
+    coverage = (f"Tooltip names {total('parsed')}/{total('total')}; expected 404: {total('expected_404')}; "
                 f"not requested {total('not_requested')}; failed {total('failed')}") if scans else ''
     with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
         print('coverage=' + coverage, file=output)
@@ -40,7 +42,7 @@ def main():
             print(coverage, file=summary)
             print(coverage)
             for r in scans:
-                line = (f"{r['source']}: {r['parsed']}/{r['total']}; "
+                line = (f"{r['source']}: {r['parsed']}/{r['total']} names; expected 404: {r.get('expected_404', 0)}; "
                         f"not requested {r['not_requested']}; failed {r['failed']}; "
                         f"new IDs not requested {r['missing_unrequested']}/{r['missing_total']}")
                 print('- ' + line, file=summary)
