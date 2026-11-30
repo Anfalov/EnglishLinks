@@ -46,7 +46,7 @@ Wowhead Forever — основной источник; остальные доп
 | wheelbarrel00/EverythingQuests | `Data/QuestAvailable_Forever.lua` |
 | LechuckThePirate/Completao | `Data/Generated/ForeverNew.lua` |
 | ElliotWood/Forever | `assets/db_inputs/wowhead_forever_gearplanner.txt` |
-| PetScoutForever ZIP | `PetScoutForever/data/locations.lua` |
+| Wowhead Forever | `/forever/data/petspecies`, версия из `global` |
 
 Для GitHub сначала определить актуальный коммит, затем скачать по полному SHA:
 `https://raw.githubusercontent.com/{owner}/{repo}/{commit}/{path}`.
@@ -95,6 +95,5 @@ Wowhead Forever — основной источник; остальные доп
 09:00 по Екатеринбургу. Локально — `python tools/update_names.py` для отчёта,
 с `--apply` для принятия изменений. Подробности: [AUTO-UPDATE.md](AUTO-UPDATE.md).
 
-PetScout скачивается с ForgeCDN. Если проверка списка новых файлов не удалась,
-известный ZIP остаётся резервным источником; отчёт явно отмечает это состояние.
+Снимок PetScout оставлен для истории. Обновлятор его не запрашивает.
 Wago и его CSV, QuestV2 и таблицы названий карт больше не используются.

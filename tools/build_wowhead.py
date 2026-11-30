@@ -77,6 +77,20 @@ def insert(names, key, value):
     names[key] = value
 
 
+def pet_species(text):
+    names = {}
+    rows = list(re.finditer(r'g_battlepets\[\d+\]\s*=\s*', text))
+    if not rows or len(rows) != text.count('g_battlepets['):
+        raise ValueError('Missing or malformed Wowhead pet species')
+    for match in rows:
+        row = decode(literal(text, match.end()))
+        # The assignment key is an NPC ID. Chat links use the species field.
+        if type(row['species']) is not int:
+            raise ValueError('Invalid pet species ID')
+        insert(names, row['species'], row['name'])
+    return names
+
+
 def parse_bonuses(text):
     m = re.search(r'var g_itembonuses\s*=\s*', text)
     bonuses = decode(literal(text, m.end()))
@@ -138,9 +152,8 @@ def compile_snapshot(directory, _seen=None):
                 m = re.search(r'<h1[^>]*>(.*?)</h1>', text, re.S)
                 insert(names['spell'], entry['id'], html.unescape(m[1]))
             elif parser == 'pets':
-                for m in re.finditer(r'g_battlepets\[\d+\]\s*=\s*', text):
-                    row = decode(literal(text, m.end()))
-                    insert(names['companion'], row['species'], row['name'])
+                for species, name in pet_species(text).items():
+                    insert(names['companion'], species, name)
             elif parser == 'mounts':
                 m = re.search(r'var g_mounts\s*=\s*', text)
                 for key, r in decode(literal(text, m.end())).items():

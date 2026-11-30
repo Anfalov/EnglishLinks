@@ -24,16 +24,5 @@
     "url": "https://thewowdb.com/wow-forever/currencies/",
     "sha256": "500e2f0af5f8a7677e3dadb7418a431259ee8571eaf5a4983d233366344215a4",
     "method": "Five factual ID/name pairs transcribed from individual Forever currency pages; not a full DB2 export"
-  },
-  {
-    "file": "petscout-locations.lua",
-    "sha256": "f1eb3f56cf2db4dd3a878421c94ef18f79781bb6ad05c395a1eadfbe03eea002",
-    "url": "https://www.curseforge.com/wow/addons/petscout-forever/files/8940612",
-    "download_url": "https://edge.forgecdn.net/files/8940/612/PetScoutForever-v0.1.1-forever.zip",
-    "archive_sha256": "df8a931ad277f495850f95c4757c6ebe5bc2c772e050084e9d769b50b17c2f38",
-    "build": "1.60.1.69913",
-    "edition": "Forever",
-    "license": "MIT",
-    "retrieved": "2026-09-30"
   }
 ]

@@ -17,19 +17,21 @@ class CatalogUpdate(unittest.TestCase):
         class Fake:
             def get(self, url, source):
                 if url.endswith('global'):
-                    return (b'WH.setPageData("url.dataPageVersions",{"gear-planner":74,"achievements":12});'
+                    return (b'WH.setPageData("url.dataPageVersions",{"gear-planner":74,"achievements":12,"petspecies":17});'
                             b'WH.setPageData("wow.currency.namesAndIcons",{"9":{"id":9,"name":"Coin"}});'
                             b'WH.setPageData("wow.skill.names",{"171":"Alchemy"});')
                 if 'gear-planner' in url:
                     raise OSError('unavailable')
                 if url.endswith('achievements?dv=12'):
                     return b'var _ = g_achievements;\n_[9]={"id":9,"name":"Victory"};'
+                if url.endswith('petspecies?dv=17'):
+                    return b'var g_battlepets = {}; g_battlepets[2671]={"species":39,"name":"Mechanical Squirrel"};'
                 raise AssertionError(url)
         rows = []
         primary, conflicts = u.combine_primary(catalogs.bulk(Fake(), rows))
         self.assertEqual(conflicts, [])
         self.assertEqual(primary['names'], {'achievement': {9:'Victory'}, 'currency': {9:'Coin'},
-                                            'profession': {171:'Alchemy'}})
+                                            'profession': {171:'Alchemy'}, 'companion': {39:'Mechanical Squirrel'}})
         self.assertTrue(any('gear-planner' in r['source'] and r['status']=='skipped' for r in rows))
 
     def test_shared_cutoff_and_restart_with_overlapping_ids(self):

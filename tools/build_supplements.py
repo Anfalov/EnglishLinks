@@ -62,22 +62,6 @@ def gear_items(text):
     return names
 
 
-def petscout_names(text, table, expected_build='1.60.1.69913'):
-    if (not re.fullmatch(r'1\.60\.\d+\.\d+', expected_build)
-            or 'build ' + expected_build not in text or 'ns.' + table + ' = {' not in text):
-        raise ValueError('Unexpected PetScout source')
-    text = text[text.index('ns.' + table + ' = {'):]
-    names = {}
-    pairs = re.findall(r'^  \[(\d+)\] = \{ name = ' + STRING, text, re.M)
-    if len(pairs) != text.count('name = '):
-        raise ValueError('Unparsed PetScout name')
-    for key, token in pairs:
-        insert(names, key, json.loads(token))
-    if not names:
-        raise ValueError('Empty PetScout names')
-    return names
-
-
 def compile_supplements(data):
     sources = data / 'supplement-sources'
     manifest = json.loads((sources / 'manifest.json').read_text())
@@ -110,8 +94,7 @@ def compile_supplements(data):
         insert(currency, row['id'], row['name'])
     report = dict(base_count=len(base), added_count=len(additions), total_count=len(merged),
                   source_counts=counts, conflicts=conflicts, manifest=manifest)
-    pets = petscout_names(snapshots['petscout-locations.lua'], 'Locations')
-    return {'item': additions, 'currency': currency, 'companion': pets}, origins, report
+    return {'item': additions, 'currency': currency}, origins, report
 
 
 def render(names):
@@ -134,7 +117,6 @@ def render(names):
               '    for _ in pairs(ns.Names[kind]) do meta.count = meta.count + 1 end',
               '    meta.communityAdded = added',
               '    meta.coverage = "forever-with-community-supplement"',
-              '    if kind == "companion" or kind == "uimap" then meta.sourceBuild = "1.60.1.69913" end',
               '    if kind == "currency" then meta.sourceBuild = "1.60.1.70124" end',
               '    ns.PackMeta[kind] = meta', 'end', '']
     return '\n'.join(lines)

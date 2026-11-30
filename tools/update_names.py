@@ -5,7 +5,6 @@ from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime import datetime, timezone
 import hashlib
 import html
-import io
 import json
 import os
 from pathlib import Path
@@ -132,10 +131,6 @@ def parse_wowhead(entry, raw):
         if not match or 'dataEnv' not in text:
             raise ValueError('Missing spell page title')
         add('spell', entry['id'], html.unescape(match[1]))
-    elif parser == 'pets':
-        for match in re.finditer(r'g_battlepets\[\d+\]\s*=\s*', text):
-            row = wh.decode(wh.literal(text, match.end()))
-            add('companion', row['species'], row['name'])
     elif parser == 'mounts':
         match = re.search(r'var g_mounts\s*=\s*', text)
         for key, row in wh.decode(wh.literal(text, match.end())).items():
@@ -181,6 +176,8 @@ def fresh_url(url):
 
 def wowhead(fetcher, current, root, outcomes, bulk_parts=()):
     entries = json.loads((root / 'data/wowhead-sources/manifest.json').read_text())['files']
+    # The live bulk loader resolves petspecies from Wowhead’s current version table.
+    entries = [e for e in entries if e['parser'] != 'pets']
     entry = next(e for e in json.loads((root / 'data/random-affix-sources/manifest.json').read_text())['files']
                  if e['parser'] == 'randomEnchant')
     if not any(part['random_affixes'] for part in bulk_parts):
@@ -380,80 +377,6 @@ def read_progress(path):
     return queue
 
 
-def petscout_archive(raw):
-    if not zipfile.is_zipfile(io.BytesIO(raw)):
-        raise ValueError('PetScout download is not a ZIP archive')
-    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
-        member = 'PetScoutForever/data/locations.lua'
-        if archive.namelist().count(member) != 1:
-            raise ValueError('PetScout archive must contain one locations.lua')
-        info = archive.getinfo(member)
-        if info.file_size > 10 * 1024 * 1024:
-            raise ValueError('PetScout member exceeds limit')
-        text = archive.read(info).decode('utf-8')
-    build = re.search(r'build (1\.60\.\d+\.\d+)', text)
-    if not build:
-        raise ValueError('Not a Forever PetScout source')
-    return named('companion', supplements.petscout_names(text, 'Locations', build[1]))
-
-
-def petscout_file_url(page, file_id):
-    # The file detail page publishes the actual ZIP name. Never infer a version
-    # from the display title or accept an arbitrary download host from HTML.
-    page = html.unescape(page).replace('\\"', '"')
-    match = re.search(r'"fileName"\s*:\s*"(PetScoutForever-[^"<>/\\]+\.zip)"', page)
-    if not match:
-        visible = re.sub(r'<[^>]+>', ' ', page)
-        match = re.search(r'File name\s+(PetScoutForever-[^\s<>/\\]+\.zip)', visible)
-    if not match:
-        raise ValueError('PetScout file page has no ZIP filename')
-    filename = urllib.parse.quote(match[1], safe='')
-    return f'https://edge.forgecdn.net/files/{file_id // 1000}/{file_id % 1000:03d}/{filename}'
-
-
-def petscout(fetcher, root, outcomes):
-    manifest = json.loads((root / 'data/supplement-sources/manifest.json').read_text())
-    pinned = next(e for e in manifest if e['file'] == 'petscout-locations.lua')
-    pinned_id = int(pinned['url'].rstrip('/').rsplit('/', 1)[1])
-    candidates = []
-    discovered = False
-    try:
-        page = fetcher.get('https://www.curseforge.com/wow/addons/petscout-forever/files/all',
-                           'petscout-discovery').decode('utf-8').replace('\\/', '/')
-        ids = re.findall(r'/wow/addons/petscout-forever/files/(\d+)', page)
-        if not ids:
-            raise ValueError('PetScout file list is empty or unavailable')
-        latest = max(map(int, ids))
-        if latest < pinned_id:
-            raise ValueError('PetScout file list is older than the pinned release')
-        if latest == pinned_id:
-            candidates.append((latest, pinned['download_url']))
-        else:
-            detail = fetcher.get(f'https://www.curseforge.com/wow/addons/petscout-forever/files/{latest}',
-                                 'petscout-discovery', str(latest)).decode('utf-8')
-            candidates.append((latest, petscout_file_url(detail, latest)))
-        discovered = True
-    except Exception as error:
-        outcomes.append(dict(source='petscout-discovery', status='skipped', reason=str(error)))
-
-    # Keep the known official archive usable even when CurseForge's web pages
-    # are unavailable. The report distinguishes fallback data from a fresh check.
-    if not candidates or candidates[0][0] != pinned_id:
-        candidates.append((pinned_id, pinned['download_url']))
-    for index, (file_id, url) in enumerate(candidates):
-        try:
-            raw = fetcher.get(url, 'petscout', str(file_id))
-            if file_id == pinned_id and hashlib.sha256(raw).hexdigest() != pinned['archive_sha256']:
-                raise ValueError('Pinned PetScout archive checksum mismatch')
-            parsed = petscout_archive(raw)
-            outcomes.append(dict(source='petscout', url=url, version=str(file_id), status='parsed',
-                                 freshness='latest-listed' if discovered and index == 0 else 'pinned-fallback'))
-            return parsed
-        except Exception as error:
-            outcomes.append(dict(source='petscout', url=url, version=str(file_id), status='skipped', reason=str(error)))
-    return None
-
-
 def other_sources(fetcher, root, outcomes):
     result = []
     def attempt(source, url, parser, version=None, game_build=None):
@@ -506,9 +429,6 @@ def other_sources(fetcher, root, outcomes):
     except Exception as error:
         outcomes.append(dict(source='thewowdb', status='skipped', reason=str(error)))
 
-    pet_result = petscout(fetcher, root, outcomes)
-    if pet_result is not None:
-        result.append(('petscout', pet_result))
     return result
 
 

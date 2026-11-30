@@ -33,10 +33,8 @@ have been removed. Old generated source packs are no longer test dependencies.
 Saved Wowhead/community snapshots retain their provenance and hashes; historical
 check reports describe the sources used at that time.
 
-PetScout versions are discovered on CurseForge, archives are downloaded from
-ForgeCDN, and only species names in `data/locations.lua` are imported. When
-fresh discovery/download fails, the pinned ZIP can still be used with an explicit
-fallback status and checksum validation.
+Companion names come from Wowhead Forever’s versioned `petspecies` table, keyed
+by species ID. The PetScout snapshot is retained only for provenance.
 
 The independent updater runs Monday/Thursday at 04:00 UTC or manually.
 See [AUTO-UPDATE.md](AUTO-UPDATE.md) for publishing and concurrency rules.

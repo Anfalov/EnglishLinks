@@ -92,9 +92,9 @@
       "categories": [
         "companion"
       ],
-      "update": "Discover the latest Forever file on CurseForge and download its ZIP from ForgeCDN. If discovery fails, retry the pinned archive and report that freshness is unknown. Extract species ID/name pairs from data/locations.lua only.",
-      "status": "used",
-      "priority_role": "fallback"
+      "update": "Historical snapshot only. Current companion names come from Wowhead Forever petspecies.",
+      "status": "historical",
+      "priority_role": "historical"
     }
   ],
   "snapshots": [

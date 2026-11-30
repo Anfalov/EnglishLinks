@@ -3,6 +3,7 @@ import json
 import re
 from xml.etree import ElementTree as ET
 
+from build_wowhead import pet_species
 from build_random_affixes import parse as affixes
 from build_supplements import gear_items
 from name_data import validate
@@ -126,7 +127,8 @@ def bulk(fetcher, outcomes):
             versions = {}
             outcomes.append(dict(source='wowhead-bulk-versions', url=url, status='partial', reason=str(error)))
     for key, readers in [('gear-planner', [('item', gear_items), ('random_affixes', affixes)]),
-                         ('achievements', [('achievement', achievements)])]:
+                         ('achievements', [('achievement', achievements)]),
+                         ('petspecies', [('companion', pet_species)])]:
         dv = versions.get(key)
         url = DATA + key + (f'?dv={dv}' if type(dv) is int and dv > 0 else '')
         raw = download(key, url)

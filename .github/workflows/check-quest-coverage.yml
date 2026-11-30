@@ -51,7 +51,7 @@ jobs:
           for kind in ['quest', 'item', 'spell', 'achievement', 'currency', 'profession']:
               if not complete(f'wowhead-{kind}-sitemap'):
                   raise SystemExit(f'{kind} discovery failed')
-          for kind in ['item', 'achievement', 'currency', 'profession']:
+          for kind in ['item', 'achievement', 'currency', 'profession', 'companion']:
               if not complete(f'wowhead-bulk-{kind}'):
                   raise SystemExit(f'{kind} bulk names unavailable')
           scans = [r for r in rows if r['source'].endswith('-tooltip') and 'total' in r]
