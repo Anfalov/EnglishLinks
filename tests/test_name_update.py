@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT / 'tools'))
 import name_data as data
 import update_names as update
 import package_release as package
+import source_health
 
 
 def baseline():
@@ -170,6 +171,52 @@ class IncrementalUpdate(unittest.TestCase):
         self.assertEqual(data.merge(baseline(), primary, [])[0]['names']['item'],
                          {1: 'Current', 2: 'Retained', 3: 'Good'})
 
+    def test_legacy_web_disabled_by_default_without_losing_tooltip_coverage(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            web = 'https://www.wowhead.com/forever/'
+            data_url = 'https://nether.wowhead.com/forever/data/'
+            legacy = [dict(parser='list', category=kind, kind=kind.rstrip('s'), url=web + kind)
+                      for kind in ('achievements', 'currencies', 'items', 'spells', 'quests', 'skills')]
+            legacy.append(dict(parser='spell', id=4, url=web + 'spell=4'))
+            for directory, entries in [
+                ('wowhead-sources', legacy + [dict(parser='mounts', url=data_url + 'mount')]),
+                ('random-affix-sources', [dict(parser='randomEnchant', url=data_url + 'gear-planner')])
+            ]:
+                path = root / 'data' / directory
+                path.mkdir(parents=True)
+                (path / 'manifest.json').write_text(json.dumps({'files': entries}))
+            calls, outcomes = [], []
+            class Fake:
+                def get(self, url, *args):
+                    calls.append(url)
+                    if url == data_url + 'mount?dv=10':
+                        return b'var g_mounts = {"42":{"id":42,"name":"Test Mount"}};'
+                    if '/tooltip/item/' in url:
+                        return json.dumps({'name': 'Fresh Item ' + url.split('/')[-1].split('?')[0]}).encode()
+                    raise AssertionError('Unexpected request: ' + url)
+            current = update.named('item', {1: 'Old item', 2: 'Retained item'})
+            bulk = update.named('item', {2: 'Bulk item'})
+            bulk['random_affixes'][-9] = 'of the Owl'
+            primary = update.wowhead(Fake(), current, root, outcomes, [bulk], {'mount': 10})
+            self.assertEqual(calls, [data_url + 'mount?dv=10'])
+            disabled = [r for r in outcomes if r['status'] == 'disabled']
+            self.assertEqual(len(disabled), len(legacy) + 1)
+            self.assertTrue(any(r['url'] == web + 'gatherer?items=1' for r in disabled))
+            self.assertFalse(source_health.problems(outcomes))
+            self.assertFalse(update.legacy_web_disabled('https://www.wowhead.com/sitemap'))
+            self.assertFalse(update.legacy_web_disabled(web + 'sitemap/item?page=1'))
+            primary, pending = update.tooltip_scan(Fake(), current, primary, [], outcomes,
+                                                  {'item': {1, 2, 3}}, interval=0)
+            merged, _ = data.merge(current, primary, [])
+            self.assertEqual(merged['names']['item'], {1: 'Fresh Item 1', 2: 'Bulk item', 3: 'Fresh Item 3'})
+            self.assertEqual(merged['names']['mount'], {42: 'Test Mount'})
+            self.assertCountEqual(calls[1:], [
+                'https://nether.wowhead.com/forever/tooltip/item/1?locale=0',
+                'https://nether.wowhead.com/forever/tooltip/item/3?locale=0'])
+            self.assertFalse(pending)
+            self.assertFalse(source_health.problems(outcomes))
+
     def test_capped_wowhead_lists_split_and_a_failed_source_is_skipped(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -190,7 +237,7 @@ class IncrementalUpdate(unittest.TestCase):
                         view['_truncated'] = True
                     return ('<script type="application/json" id="data.page.listPage.listviews">' + json.dumps([view]) + '</script>').encode()
             outcomes = []
-            parsed = update.wowhead(Fake(), {'names': {}}, root, outcomes, [], {})
+            parsed = update.wowhead(Fake(), {'names': {}}, root, outcomes, [], {}, enable_legacy_web=True)
             self.assertEqual(parsed['names']['item'], {1: 'Item 1', 2: 'Item 2', 3: 'Item 3'})
             self.assertTrue(any(s['status'] == 'skipped' and s['reason'] == 'Unavailable' for s in outcomes))
 

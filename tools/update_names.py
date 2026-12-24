@@ -27,6 +27,18 @@ import catalog_sources as catalogs
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# Legacy HTML catalog pages and Gatherer consistently return HTTP 403 from
+# GitHub Actions. Keep the parsers and manifest for a future explicit opt-in;
+# the XML sitemaps and nether bulk/tooltip endpoints remain active.
+LEGACY_WEB_FLAG = '--enable-legacy-wowhead-web'
+LEGACY_WEB_DISABLED_REASON = 'Legacy Wowhead web requests intentionally disabled (use ' + LEGACY_WEB_FLAG + ' to opt in)'
+
+
+def legacy_web_disabled(url, enabled=False):
+    parts = urllib.parse.urlsplit(url)
+    return (not enabled and parts.hostname == 'www.wowhead.com'
+            and parts.path != '/sitemap' and not parts.path.startswith('/forever/sitemap/'))
+
 
 def now():
     return datetime.now(timezone.utc).isoformat()
@@ -178,7 +190,7 @@ def fresh_url(url, versions):
     return urllib.parse.urlunsplit(parts._replace(query=urllib.parse.urlencode(query, safe=':;,=')))
 
 
-def wowhead(fetcher, current, root, outcomes, bulk_parts, versions):
+def wowhead(fetcher, current, root, outcomes, bulk_parts, versions, *, enable_legacy_web=False):
     entries = json.loads((root / 'data/wowhead-sources/manifest.json').read_text())['files']
     # The live bulk loader resolves petspecies from Wowhead’s current version table.
     entries = [e for e in entries if e['parser'] != 'pets']
@@ -189,6 +201,10 @@ def wowhead(fetcher, current, root, outcomes, bulk_parts, versions):
 
     def read(entry, depth=0):
         url = fresh_url(entry['url'], versions)
+        if legacy_web_disabled(url, enable_legacy_web):
+            outcomes.append(dict(source='wowhead-forever', url=url, status='disabled',
+                                 reason=LEGACY_WEB_DISABLED_REASON))
+            return []
         try:
             raw = fetcher.get(url, 'wowhead-forever')
             try:
@@ -440,6 +456,8 @@ def main():
     parser.add_argument('--root', type=Path, default=ROOT)
     parser.add_argument('--output', type=Path, default=ROOT / 'update-results')
     parser.add_argument('--apply', action='store_true', help='Write accepted changes; no Git operations')
+    parser.add_argument(LEGACY_WEB_FLAG, dest='enable_legacy_web', action='store_true',
+                        help='Opt in to legacy Wowhead HTML catalog and Gatherer requests (disabled by default)')
     parser.add_argument('--run-id', default=datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ'))
     parser.add_argument('--scan-progress', '--quest-progress', type=Path, help='Read/write typed pending IDs outside the addon')
     args = parser.parse_args()
@@ -456,7 +474,8 @@ def main():
     print('Checking Wowhead Forever...', flush=True)
     maps = catalogs.discover(fetcher, outcomes)
     bulk_parts, versions = catalogs.bulk(fetcher, outcomes)
-    primary = wowhead(fetcher, current, args.root, outcomes, bulk_parts, versions)
+    primary = wowhead(fetcher, current, args.root, outcomes, bulk_parts, versions,
+                      enable_legacy_web=args.enable_legacy_web)
     print('Checking supplemental sources...', flush=True)
     additional = other_sources(fetcher, args.root, outcomes)
     primary, remaining = tooltip_scan(fetcher, current, primary, additional, outcomes, maps, pending, deadline,
@@ -494,7 +513,8 @@ def main():
         args.scan_progress.write_text(json.dumps(remaining) + '\n')
     print(json.dumps(dict(changed=bool(changes), additions=sum(c['before'] is None for c in changes),
                           renamed=sum(c['before'] is not None for c in changes),
-                          skipped=sum(s['status'] == 'skipped' for s in outcomes))))
+                          skipped=sum(s['status'] == 'skipped' for s in outcomes),
+                          disabled=sum(s['status'] == 'disabled' for s in outcomes))))
 
 
 if __name__ == '__main__':

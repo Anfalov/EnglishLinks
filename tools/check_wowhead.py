@@ -54,6 +54,11 @@ def main():
     for entry in entries:
         url = update.fresh_url(entry['url'], versions)
         result = {'url': url}
+        if update.legacy_web_disabled(url, update.LEGACY_WEB_FLAG in sys.argv):
+            result.update(status='disabled', reason=update.LEGACY_WEB_DISABLED_REASON)
+            outcomes.append(result)
+            print(json.dumps(result), flush=True)
+            continue
         try:
             raw = fetcher.get(url, 'wowhead-forever')
             if entry['parser'] == 'tooltip':
@@ -73,7 +78,7 @@ def main():
     (output / 'report.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
     for record in fetcher.records:
         print(json.dumps({k: v for k, v in record.items() if k != 'archive_member'}), flush=True)
-    return 0 if all(r['status'] == 'parsed' for r in outcomes) else 1
+    return 0 if all(r['status'] in ('parsed', 'disabled') for r in outcomes) else 1
 
 
 if __name__ == '__main__':

@@ -10,6 +10,8 @@ def problems(rows):
     counts = Counter()
     for row in rows:
         status = row['status']
+        if status == 'disabled':
+            continue  # Explicitly opted out, not a failed active source.
         if status == 'expected-404' and row['source'].endswith('-tooltip'):
             continue
         if status == 'parsed':
@@ -47,6 +49,12 @@ def main():
                         f"new IDs not requested {r['missing_unrequested']}/{r['missing_total']}")
                 print('- ' + line, file=summary)
                 print(line)
+        disabled = Counter((r['source'], urlsplit(r.get('url', '')).hostname or '', r.get('reason', ''))
+                           for r in data['sources'] if r['status'] == 'disabled')
+        if disabled:
+            print('\nIntentionally disabled source checks (not failures):\n', file=summary)
+            for (source, host, reason), count in sorted(disabled.items()):
+                print(f'- {source} {host}: disabled × {count} — {reason}', file=summary)
         if counts:
             print('\nIncomplete source checks (see report.json for URLs):\n', file=summary)
         for (source, host, status, reason), count in sorted(counts.items()):

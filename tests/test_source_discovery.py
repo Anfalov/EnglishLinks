@@ -44,6 +44,7 @@ class Discovery(unittest.TestCase):
     def test_partial_sources_are_not_hidden_by_success(self):
         health = source_health.problems([
             dict(source='questie', status='parsed'),
+            dict(source='wowhead-forever', status='disabled', reason='Intentional opt-out'),
             dict(source='petscout', status='parsed', freshness='pinned-fallback'),
             dict(source='wowhead', status='skipped', reason='HTTP Error 403: Forbidden'),
             dict(source='wowhead', status='partial', reason='Incomplete'),
