@@ -605,6 +605,14 @@
       "archive_sha256": "465d91a0eb4156ff3b4a6d5d42ebe4f376d289603a275cd9a4f83929dc664696",
       "before_sha256": "2f9c64b5a89df05a0b0629beb3a9f072d2f2730b98be1bb22cca429f4e7654fc",
       "after_sha256": "8910033abc43e55c6a662137aee27720d9cb02a0de0a60a91990832197e53f9d"
+    },
+    {
+      "id": "52298101149-1",
+      "report": "data/auto-updates/52298101149-1/report.json",
+      "archive": "data/auto-updates/52298101149-1/sources.zip",
+      "archive_sha256": "569dbd493a8967db0ad4b6efe73525b0bd5352cce626846deb9f0c30dbbfc753",
+      "before_sha256": "8910033abc43e55c6a662137aee27720d9cb02a0de0a60a91990832197e53f9d",
+      "after_sha256": "d3b3121e362ef785d8aad915a3f5316d2c06257a48168aba02060706ffc15f1f"
     }
   ]
 }
